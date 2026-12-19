@@ -1,0 +1,402 @@
+
+"use client";
+
+import { useState } from "react";
+import { points, higher, convertAP, convertTransfer } from "./conversions";
+
+export default function Calculator({
+  setGpa
+}: {
+  setGpa: (value: string) => void
+}) {
+  const [combined, setCombined] = useState(true);
+  const [grades, setGrades] = useState<Record<string, string>>({});
+  const [retakes, setRetakes] = useState<Record<string, string>>({});
+  const [projected, setProjected] = useState<Record<string, boolean>>({});
+
+  const [exam, setExam] = useState("Calculus BC");
+  const [score, setScore] = useState("3");
+  const [mathAP, setMathAP] = useState("");
+  const [path, setPath] = useState("MA 242");
+  const [calc3, setCalc3] = useState("");
+
+  const [transfer, setTransfer] = useState("MAT 271");
+  const [transferGrade, setTransferGrade] = useState("A");
+
+  const [message, setMessage] = useState("");
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+
+  const courses = [
+    { name: "MA 141", credits: 4 },
+    { name: "MA 241", credits: 4 },
+    { name: "CH 101", credits: 3 },
+    { name: "CH 102", credits: 1 },
+    { name: "PY 205", credits: combined ? 4 : 3 }
+  ];
+
+  if (!combined) {
+    courses.push({ name: "PY 206", credits: 1 });
+  }
+
+  const effective = { ...grades };
+
+  for (const course of courses) {
+    const name = course.name;
+
+    if (retakes[name]) {
+      effective[name] = grades[name]
+        ? higher(grades[name], retakes[name])
+        : retakes[name];
+    }
+  }
+
+  if (mathAP) {
+    const [examName, examScore] = mathAP.split("|");
+
+    const converted = convertAP(
+      examName,
+      Number(examScore),
+      effective["MA 241"],
+      path,
+      calc3
+    );
+
+    Object.assign(effective, converted);
+  }
+
+  let total = 0;
+  let credits = 0;
+  let passing = true;
+
+  for (const course of courses) {
+    const grade = effective[course.name];
+
+    if (!grade) {
+      continue;
+    }
+
+    total += points[grade] * course.credits;
+    credits += course.credits;
+
+    if (points[grade] < 2) {
+      passing = false;
+    }
+  }
+
+  const gpa = credits > 0 ? total / credits : 0;
+
+  const requirements = [
+    "ENG 101 (C- or higher)",
+    "E 101 (C- or higher)",
+    "E 102 (C- or higher)",
+    "E 115 (S)",
+    "Continuation GPA at least 2.0",
+    "Within four regular semesters"
+  ];
+
+  function applyCredit(converted: Record<string, string>) {
+    if (Object.keys(converted).length === 0) {
+      setMessage("Enter an advisor-confirmed equivalent grade manually.");
+      return;
+    }
+
+    if ("PY 206" in converted) {
+      setCombined(false);
+    }
+
+    if ("MA 141" in converted || "MA 241" in converted) {
+      setMathAP("");
+    }
+
+    const updatedRetakes = { ...retakes };
+
+    for (const course of Object.keys(converted)) {
+      delete updatedRetakes[course];
+    }
+
+    setRetakes(updatedRetakes);
+    setGrades({ ...grades, ...converted });
+    setMessage("Credit applied. Confirm your equivalent grades.");
+  }
+
+  function applyAP() {
+    const converted = convertAP(
+      exam,
+      Number(score),
+      effective["MA 241"],
+      path,
+      calc3
+    );
+
+    if (
+      exam.startsWith("Calculus") &&
+      Object.keys(converted).length > 0
+    ) {
+      setMathAP(exam + "|" + score);
+      setMessage("Math AP credit applied.");
+    } else {
+      applyCredit(converted);
+    }
+  }
+
+  function applyTransfer() {
+    applyCredit(convertTransfer(transfer, transferGrade));
+  }
+
+  function reset() {
+    setGrades({});
+    setRetakes({});
+    setProjected({});
+    setChecks({});
+    setMathAP("");
+    setCalc3("");
+    setMessage("");
+  }
+
+  function gradeOptions() {
+    return (
+      <>
+        <option value="">Select grade</option>
+
+        {Object.keys(points).map(grade => (
+          <option key={grade}>{grade}</option>
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <section>
+      <h2>CODA GPA Calculator</h2>
+
+      <p>Enter your completed or expected course grades.</p>
+
+      <h3>AP Credit</h3>
+
+      <select value={exam}
+        onChange={e => setExam(e.target.value)}>
+        <option>Calculus AB</option>
+        <option>Calculus BC</option>
+        <option>Chemistry</option>
+        <option>Physics C: Mechanics</option>
+      </select>
+
+      <select value={score}
+        onChange={e => setScore(e.target.value)}>
+        {[1, 2, 3, 4, 5].map(value => (
+          <option key={value}>{value}</option>
+        ))}
+      </select>
+
+      {exam === "Calculus BC" && score === "4" && (
+        <select value={path}
+          onChange={e => setPath(e.target.value)}>
+          <option>MA 241</option>
+          <option>MA 242</option>
+        </select>
+      )}
+
+      <button onClick={applyAP}>Apply AP Credit</button>
+
+      {mathAP && (
+        <p>
+          Active math credit: {mathAP.replace("|", " score ")}
+          {" "}
+          <button onClick={() => setMathAP("")}>
+            Remove
+          </button>
+        </p>
+      )}
+
+      {mathAP === "Calculus BC|4" && path === "MA 242" && (
+        <p>
+          Calculus III grade:{" "}
+
+          <select value={calc3}
+            onChange={e => setCalc3(e.target.value)}>
+            {gradeOptions()}
+          </select>
+        </p>
+      )}
+
+      <h3>Community College Credit</h3>
+
+      <select value={transfer}
+        onChange={e => setTransfer(e.target.value)}>
+        <option>MAT 271</option>
+        <option>MAT 272</option>
+        <option>CHM 151</option>
+        <option>PHY 251</option>
+      </select>
+
+      <select value={transferGrade}
+        onChange={e => setTransferGrade(e.target.value)}>
+        {Object.keys(points).map(grade => (
+          <option key={grade}>{grade}</option>
+        ))}
+      </select>
+
+      <button onClick={applyTransfer}>
+        Apply Transfer Credit
+      </button>
+
+      <p>{message}</p>
+
+      <hr />
+
+      <label>Physics format: </label>
+
+      <select
+        value={combined ? "combined" : "separate"}
+        onChange={e => {
+          setCombined(e.target.value === "combined");
+          setGrades({
+            ...grades,
+            "PY 205": "",
+            "PY 206": ""
+          });
+          setRetakes({
+            ...retakes,
+            "PY 205": "",
+            "PY 206": ""
+          });
+        }}
+      >
+        <option value="combined">
+          Combined Physics (4 credits)
+        </option>
+
+        <option value="separate">
+          Separate Physics and Lab (3 + 1)
+        </option>
+      </select>
+
+      <br /><br />
+
+      <table border={1} cellPadding={6}>
+        <thead>
+          <tr>
+            <th>Course</th>
+            <th>Credits</th>
+            <th>Grade</th>
+            <th>NC State Retake</th>
+            <th>Projected?</th>
+            <th>Used Grade</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {courses.map(course => (
+            <tr key={course.name}>
+              <td>{course.name}</td>
+              <td>{course.credits}</td>
+
+              <td>
+                <select
+                  value={grades[course.name] || ""}
+                  onChange={e => setGrades({
+                    ...grades,
+                    [course.name]: e.target.value
+                  })}
+                >
+                  {gradeOptions()}
+                </select>
+              </td>
+
+              <td>
+                <select
+                  value={retakes[course.name] || ""}
+                  onChange={e => setRetakes({
+                    ...retakes,
+                    [course.name]: e.target.value
+                  })}
+                >
+                  {gradeOptions()}
+                </select>
+              </td>
+
+              <td>
+                <input
+                  type="checkbox"
+                  checked={!!projected[course.name]}
+                  onChange={e => setProjected({
+                    ...projected,
+                    [course.name]: e.target.checked
+                  })}
+                />
+              </td>
+
+              <td>{effective[course.name] || "N/A"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <p>Credits entered: {credits}/16</p>
+
+      <p>
+        {credits < 16
+          ? "Partial GPA: "
+          : Object.values(projected).some(Boolean) || mathAP
+          ? "Estimated CODA GPA: "
+          : "CODA GPA: "}
+
+        {credits > 0 ? gpa.toFixed(3) : "N/A"}
+      </p>
+
+      <p>
+        {!passing
+          ? "At least one course is below a C."
+          : credits < 16
+          ? "Some grades are missing."
+          : "Entered grades meet success course grade requirements."}
+      </p>
+
+      <button
+        disabled={credits !== 16}
+        onClick={() => setGpa(gpa.toFixed(3))}
+      >
+        Use this GPA
+      </button>
+
+      <button onClick={reset}>Reset</button>
+
+      <h3>Additional Eligibility Checklist</h3>
+
+      {requirements.map(requirement => (
+        <div key={requirement}>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!checks[requirement]}
+              onChange={e => setChecks({
+                ...checks,
+                [requirement]: e.target.checked
+              })}
+            />
+            {requirement}
+          </label>
+        </div>
+      ))}
+
+      <p>
+        {requirements.filter(item => checks[item]).length}
+        /{requirements.length} items checked.
+      </p>
+
+      <p>
+        This checklist does not establish official CODA eligibility.
+        Biomedical Engineering also requires an essay.
+      </p>
+
+      <p>
+        Confirm AP and transfer credit conversions with an advisor.
+        Only enter a second attempt for an applicable NC State retake.
+      </p>
+
+      <a href="https://engr.ncsu.edu/academics/undergraduate/coda/">
+        Official CODA Requirements
+      </a>
+    </section>
+  );
+}

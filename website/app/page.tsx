@@ -1,0 +1,444 @@
+
+"use client";
+
+import { useState } from "react";
+import Calculator from "./calculator";
+import data from "../data/coda.json";
+import rateSources from "../data/rate-sources.json";
+
+const majors = [...new Set(data.map(row => row.major))].sort();
+const cycles = [...new Set(data.map(row => row.cycle))].sort();
+
+type Row = typeof data[number];
+
+function range(low: number | null, high: number | null) {
+  if (low === null || high === null) {
+    return "N/A";
+  }
+
+  return low.toFixed(2) + " - " + high.toFixed(2);
+}
+
+function compare(
+  value: string,
+  low: number | null,
+  high: number | null
+) {
+  if (
+    value === "" ||
+    !Number.isFinite(Number(value)) ||
+    Number(value) < 0 ||
+    Number(value) > 4.333 ||
+    low === null ||
+    high === null
+  ) {
+    return "N/A";
+  }
+
+  if (Number(value) < low) {
+    return "Below range";
+  }
+
+  if (Number(value) > high) {
+    return "Above range";
+  }
+
+  return "Within range";
+}
+
+export default function Home() {
+  const [major, setMajor] = useState("Electrical Engineering");
+  const [other, setOther] = useState("Computer Engineering");
+  const [gpa, setGpa] = useState("");
+  const [cumulative, setCumulative] = useState("");
+  const [term, setTerm] = useState("Combined");
+  const [cycle, setCycle] = useState("All years");
+  const [showResults, setShowResults] = useState(false);
+  const [compareMajor, setCompareMajor] = useState(false);
+
+  const validGpa =
+    gpa !== "" &&
+    Number.isFinite(Number(gpa)) &&
+    Number(gpa) >= 0 &&
+    Number(gpa) <= 4.333;
+
+  function getHistory(name: string, period: string) {
+    return data.filter(row =>
+      row.major === name &&
+      row.term === period &&
+      (cycle === "All years" || row.cycle === cycle)
+    );
+  }
+
+  function updateGpa(value: string) {
+    setGpa(value);
+    setShowResults(false);
+  }
+
+  function summary(rows: Row[]) {
+    let below = 0;
+    let within = 0;
+    let above = 0;
+
+    for (const row of rows) {
+      const result = compare(
+        gpa,
+        row.coda_gpa_low,
+        row.coda_gpa_high
+      );
+
+      if (result === "Below range") below++;
+      if (result === "Within range") within++;
+      if (result === "Above range") above++;
+    }
+
+    const total = below + within + above;
+
+    return (
+      <div>
+        <p>Available years: {total}</p>
+        <p>Below historical range: {below}/{total || "N/A"}</p>
+        <p>Within historical range: {within}/{total || "N/A"}</p>
+        <p>Above historical range: {above}/{total || "N/A"}</p>
+      </div>
+    );
+  }
+
+  function historyTable(rows: Row[], annual: boolean) {
+    return (
+      <table border={1} cellPadding={6}>
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>First Choice Applicants</th>
+            <th>Enrolled</th>
+
+            {annual && (
+              <>
+                <th>CODA GPA Range</th>
+                <th>CODA Comparison</th>
+                <th>Cumulative GPA Range</th>
+                <th>Cumulative Comparison</th>
+              </>
+            )}
+
+            <th>Source</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {rows.map(row => (
+            <tr key={row.major + row.cycle + row.term}>
+              <td>{row.cycle}</td>
+              <td>{row.efy_applicants ?? "N/A"}</td>
+              <td>{row.efy_enrolled ?? "N/A"}</td>
+
+              {annual && (
+                <>
+                  <td>
+                    {range(row.coda_gpa_low, row.coda_gpa_high)}
+                  </td>
+
+                  <td>
+                    {compare(
+                      gpa,
+                      row.coda_gpa_low,
+                      row.coda_gpa_high
+                    )}
+                  </td>
+
+                  <td>
+                    {range(
+                      row.cumulative_gpa_low,
+                      row.cumulative_gpa_high
+                    )}
+                  </td>
+
+                  <td>
+                    {compare(
+                      cumulative,
+                      row.cumulative_gpa_low,
+                      row.cumulative_gpa_high
+                    )}
+                  </td>
+                </>
+              )}
+
+              <td>
+                <a href={
+                  "https://docs.google.com/spreadsheets/d/" +
+                  row.source.replace(".xlsx", "") +
+                  "/edit"
+                }>
+                  {row.worksheet}
+                </a>
+
+                {"flags" in row &&
+                  Array.isArray(row.flags) &&
+                  row.flags.length > 0 && (
+                    <p>{row.flags.join("; ")}</p>
+                  )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+
+  const history = getHistory(major, "Combined");
+  const otherHistory = getHistory(other, "Combined");
+
+  return (
+    <main>
+      <h1>WolfPath CODA</h1>
+
+      <p>Unofficial NC State Engineering CODA Predictor</p>
+
+      <nav>
+        <a href="#calculator">GPA Calculator</a>
+        {" | "}
+        <a href="#history">Historical Comparison</a>
+        {" | "}
+        <a href="#programs">All Majors</a>
+        {" | "}
+        <a href="#method">Methodology</a>
+      </nav>
+
+      <hr />
+
+      <div id="calculator">
+        <Calculator setGpa={updateGpa} />
+      </div>
+
+      <hr />
+
+      <section id="history">
+        <h2>Historical Competitiveness</h2>
+
+        <label>Select your major: </label>
+
+        <select
+          value={major}
+          onChange={e => {
+            setMajor(e.target.value);
+            setShowResults(false);
+          }}
+        >
+          {majors.map(name => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+
+        <br /><br />
+
+        <label>CODA GPA: </label>
+
+        <input
+          type="number"
+          min="0"
+          max="4.333"
+          step="0.001"
+          value={gpa}
+          onChange={e => updateGpa(e.target.value)}
+        />
+
+        <br /><br />
+
+        <label>Cumulative GPA (optional): </label>
+
+        <input
+          type="number"
+          min="0"
+          max="4.333"
+          step="0.001"
+          value={cumulative}
+          onChange={e => {
+            setCumulative(e.target.value);
+            setShowResults(false);
+          }}
+        />
+
+        <br /><br />
+
+        <label>Historical cycle: </label>
+
+        <select value={cycle}
+          onChange={e => setCycle(e.target.value)}>
+          <option>All years</option>
+
+          {cycles.map(year => (
+            <option key={year}>{year}</option>
+          ))}
+        </select>
+
+        <br /><br />
+
+        <button
+          disabled={!validGpa}
+          onClick={() => setShowResults(true)}
+        >
+          Calculate
+        </button>
+
+        {showResults && (
+          <section>
+            <h2>Results</h2>
+
+            <p>Major: {major}</p>
+            <p>Your CODA GPA: {gpa}</p>
+
+            {Number(gpa) < 2 && (
+              <p>Below the minimum CODA GPA requirement.</p>
+            )}
+
+            {summary(history)}
+
+            <h3>Historical GPA Comparison</h3>
+
+            {historyTable(history, true)}
+
+            <h3>Seasonal Statistics</h3>
+
+            <label>Application period: </label>
+
+            <select value={term}
+              onChange={e => setTerm(e.target.value)}>
+              <option>Combined</option>
+              <option>December</option>
+              <option>May</option>
+              <option>August</option>
+            </select>
+
+            <br /><br />
+
+            {historyTable(getHistory(major, term), false)}
+
+            <p>
+              Applicant counts represent first-choice applicants.
+              Enrollment counts can include other preferences.
+            </p>
+
+            <label>
+              <input
+                type="checkbox"
+                checked={compareMajor}
+                onChange={e => setCompareMajor(e.target.checked)}
+              />
+              Compare another major
+            </label>
+
+            {compareMajor && (
+              <section>
+                <h3>Compare Majors</h3>
+
+                <select value={other}
+                  onChange={e => setOther(e.target.value)}>
+                  {majors.map(name => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+
+                <h3>{other}</h3>
+
+                {summary(otherHistory)}
+                {historyTable(otherHistory, true)}
+              </section>
+            )}
+          </section>
+        )}
+      </section>
+
+      <hr />
+
+      <section id="programs">
+        <h2>All Engineering Majors</h2>
+        <p>2025-2026 CODA Statistics</p>
+
+        <table border={1} cellPadding={6}>
+          <thead>
+            <tr>
+              <th>Major</th>
+              <th>First Choice Applicants</th>
+              <th>Enrolled</th>
+              <th>CODA GPA Range</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {data.filter(row =>
+              row.cycle === "2025-2026" &&
+              row.term === "Combined"
+            ).map(row => (
+              <tr key={row.major}>
+                <td>{row.major}</td>
+                <td>{row.efy_applicants ?? "N/A"}</td>
+                <td>{row.efy_enrolled ?? "N/A"}</td>
+                <td>
+                  {range(row.coda_gpa_low, row.coda_gpa_high)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <hr />
+
+      <section>
+        <h2>Official First Choice Reports</h2>
+
+        {Object.entries(rateSources).sort().map(([year, url]) => (
+          <p key={year}>
+            <a href={url}>{year} CODA Report</a>
+          </p>
+        ))}
+      </section>
+
+      <hr />
+
+      <section id="method">
+        <h2>Methodology</h2>
+
+        <p>
+          Data was collected from NC State's published CODA
+          statistics covering the 2021-2026 academic cycles.
+        </p>
+
+        <p>
+          GPA ranges represent the middle 50% of enrolled
+          Engineering First-Year students.
+        </p>
+
+        <p>
+          Historical GPA comparisons are not individual
+          admission probabilities.
+        </p>
+
+        <p>
+          Enrollment divided by first-choice applicants
+          is not an acceptance rate.
+        </p>
+
+        <p>
+          Missing and invalid GPA values are excluded.
+          Some original source reports contain inconsistencies.
+        </p>
+
+        <p>
+          Credit conversions are estimates and should be confirmed
+          with an academic advisor.
+        </p>
+
+        <p>
+          WolfPath CODA is an independent student project
+          and is not affiliated with NC State University.
+        </p>
+
+        <a href="https://engr.ncsu.edu/academics/undergraduate/coda/facts-and-statistics/">
+          Official NC State CODA Statistics
+        </a>
+      </section>
+    </main>
+  );
+}

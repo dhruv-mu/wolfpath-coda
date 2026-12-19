@@ -1,0 +1,8 @@
+[
+    "Invalid GPA: ('Biological Engineering', '2022-2023', 'Combined'), cumulative_gpa, 6.43-3.96",
+    "Invalid GPA: ('Civil Engineering', '2021-2022', 'Combined'), coda_gpa, 3.16-4.68",
+    "Count mismatch: Biological Engineering, 2025-2026, efy_applicants",
+    "Count mismatch: Biological Engineering, 2025-2026, total_applicants",
+    "Count mismatch: Biological Engineering, 2025-2026, efy_enrolled",
+    "Count mismatch: Biological Engineering, 2025-2026, total_enrolled"
+]
