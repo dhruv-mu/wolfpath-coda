@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { requiredAverage } from "./planning";
 import { points, higher, convertAP, convertTransfer } from "./conversions";
 
 export default function Calculator({
@@ -25,6 +26,34 @@ export default function Calculator({
 
   const [message, setMessage] = useState("");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+
+  const [target, setTarget] = useState("3.5");
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("wolfpath-grades") || "null");
+      if (saved) {
+        setGrades(saved.grades || {});
+        setRetakes(saved.retakes || {});
+        setProjected(saved.projected || {});
+        setChecks(saved.checks || {});
+        setCombined(saved.combined !== false);
+        setMathAP(saved.mathAP || "");
+        setPath(saved.path || "MA 242");
+        setCalc3(saved.calc3 || "");
+        setTarget(saved.target || "3.5");
+      }
+    } catch {}
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem("wolfpath-grades", JSON.stringify({ grades, retakes, projected, checks, combined, mathAP, path, calc3, target }));
+    } catch {}
+  }, [loaded, grades, retakes, projected, checks, combined, mathAP, path, calc3, target]);
 
   const courses = [
     { name: "MA 141", credits: 4 },
@@ -71,7 +100,7 @@ export default function Calculator({
   for (const course of courses) {
     const grade = effective[course.name];
 
-    if (!grade) {
+    if (!grade || !Object.prototype.hasOwnProperty.call(points, grade)) {
       continue;
     }
 
@@ -84,6 +113,11 @@ export default function Calculator({
   }
 
   const gpa = credits > 0 ? total / credits : 0;
+
+  const fixed = courses.filter(c => effective[c.name] && !projected[c.name]);
+  const fixedCredits = fixed.reduce((sum, c) => sum + c.credits, 0);
+  const fixedPoints = fixed.reduce((sum, c) => sum + points[effective[c.name]] * c.credits, 0);
+  const needed = requiredAverage(Number(target), fixedPoints, 16 - fixedCredits);
 
   const requirements = [
     "ENG 101 (C- or higher)",
@@ -151,6 +185,9 @@ export default function Calculator({
     setMathAP("");
     setCalc3("");
     setMessage("");
+    setCombined(true);
+    setPath("MA 242");
+    setTarget("3.5");
   }
 
   function gradeOptions() {
@@ -360,6 +397,15 @@ export default function Calculator({
       </button>
 
       <button onClick={reset}>Reset</button>
+
+      <h3>Target GPA and what-if grades</h3>
+      <p>Mark future grades as projected in the table. Change those grades to explore scenarios without changing which courses count as completed. Grades are saved in this browser.</p>
+      <label>Target CODA GPA: <input type="number" min="2" max="4.333" step="0.01" value={target} onChange={e => setTarget(e.target.value)} /></label>
+      <p>Remaining or projected credits: {16 - fixedCredits}</p>
+      {target !== "" && Number(target) >= 2 && Number(target) <= 4.333 && <p>
+        {needed === null ? (gpa >= Number(target) ? "Target reached with entered grades." : "No remaining courses to reach this target.") : needed > 4.333 ? "Target cannot be reached with the remaining credits alone." : "Required weighted average on remaining credits: " + Math.max(2, needed).toFixed(3)}
+      </p>}
+      <p>Assumes completed effective grades remain fixed, including estimated AP conversions. Each success course still needs at least a C. Changing linked AP grades may change the result.</p>
 
       <h3>Additional Eligibility Checklist</h3>
 

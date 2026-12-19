@@ -2,6 +2,8 @@
 "use client";
 
 import { useState } from "react";
+import HistoryChart from "./charts";
+import rates from "../data/first-choice-rates.json";
 import Calculator from "./calculator";
 import data from "../data/coda.json";
 import rateSources from "../data/rate-sources.json";
@@ -10,6 +12,12 @@ const majors = [...new Set(data.map(row => row.major))].sort();
 const cycles = [...new Set(data.map(row => row.cycle))].sort();
 
 type Row = typeof data[number];
+const firstChoice = rates as { major: string; cycle: string; rate: number; source: string }[];
+
+function rateFor(major: string, cycle: string) {
+  const row = firstChoice.find(r => r.major === major && r.cycle === cycle);
+  return row ? <a href={row.source}>{row.rate.toFixed(1)}%</a> : "Unavailable";
+}
 
 function range(low: number | null, high: number | null) {
   if (low === null || high === null) {
@@ -100,6 +108,7 @@ export default function Home() {
         <p>Below historical range: {below}/{total || "N/A"}</p>
         <p>Within historical range: {within}/{total || "N/A"}</p>
         <p>Above historical range: {above}/{total || "N/A"}</p>
+        <p>Historical range coverage: {total ? ((within + above) / total * 100).toFixed(0) + "% of available years at or above the lower quartile" : "Unavailable"}. This is not an admission probability.</p>
       </div>
     );
   }
@@ -115,6 +124,7 @@ export default function Home() {
 
             {annual && (
               <>
+                <th>First-choice success</th>
                 <th>CODA GPA Range</th>
                 <th>CODA Comparison</th>
                 <th>Cumulative GPA Range</th>
@@ -135,6 +145,7 @@ export default function Home() {
 
               {annual && (
                 <>
+                  <td>{rateFor(row.major, row.cycle)}</td>
                   <td>
                     {range(row.coda_gpa_low, row.coda_gpa_high)}
                   </td>
@@ -296,6 +307,7 @@ export default function Home() {
 
             <h3>Historical GPA Comparison</h3>
 
+            <HistoryChart rows={history} gpa={gpa} />
             {historyTable(history, true)}
 
             <h3>Seasonal Statistics</h3>
@@ -342,6 +354,7 @@ export default function Home() {
                 <h3>{other}</h3>
 
                 {summary(otherHistory)}
+                <HistoryChart rows={otherHistory} gpa={gpa} />
                 {historyTable(otherHistory, true)}
               </section>
             )}
@@ -359,6 +372,7 @@ export default function Home() {
           <thead>
             <tr>
               <th>Major</th>
+              <th>First-choice success</th>
               <th>First Choice Applicants</th>
               <th>Enrolled</th>
               <th>CODA GPA Range</th>
@@ -372,6 +386,7 @@ export default function Home() {
             ).map(row => (
               <tr key={row.major}>
                 <td>{row.major}</td>
+                <td>{rateFor(row.major, row.cycle)}</td>
                 <td>{row.efy_applicants ?? "N/A"}</td>
                 <td>{row.efy_enrolled ?? "N/A"}</td>
                 <td>
@@ -387,6 +402,7 @@ export default function Home() {
 
       <section>
         <h2>Official First Choice Reports</h2>
+        <p>Rates are displayed only when imported and checked against these reports. Unavailable does not mean zero.</p>
 
         {Object.entries(rateSources).sort().map(([year, url]) => (
           <p key={year}>
