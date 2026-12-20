@@ -90,7 +90,9 @@ export default function Calculator({
       calc3
     );
 
-    Object.assign(effective, converted);
+    for (const [name, grade] of Object.entries(converted)) {
+      effective[name] = retakes[name] ? higher(grade, retakes[name]) : grade;
+    }
   }
 
   let total = 0;
@@ -114,6 +116,8 @@ export default function Calculator({
 
   const gpa = credits > 0 ? total / credits : 0;
 
+  const linkedMath = mathAP === "Calculus BC|3" || (mathAP === "Calculus BC|4" && path === "MA 241");
+  const linkedFuture = linkedMath && (!effective["MA 241"] || projected["MA 241"]);
   const fixed = courses.filter(c => effective[c.name] && !projected[c.name]);
   const fixedCredits = fixed.reduce((sum, c) => sum + c.credits, 0);
   const fixedPoints = fixed.reduce((sum, c) => sum + points[effective[c.name]] * c.credits, 0);
@@ -138,7 +142,7 @@ export default function Calculator({
       setCombined(false);
     }
 
-    if ("MA 141" in converted || "MA 241" in converted) {
+    if ("MA 141" in converted) {
       setMathAP("");
     }
 
@@ -150,7 +154,7 @@ export default function Calculator({
 
     setRetakes(updatedRetakes);
     setGrades({ ...grades, ...converted });
-    setMessage("Credit applied. Confirm your equivalent grades.");
+    setMessage("Credit applied. Confirm your equivalent grades. If AP credit also covers this course, remove the active AP selection to use the transfer grade instead.");
   }
 
   function applyAP() {
@@ -167,7 +171,7 @@ export default function Calculator({
       Object.keys(converted).length > 0
     ) {
       setMathAP(exam + "|" + score);
-      setMessage("Math AP credit applied.");
+      setMessage("Math AP credit applied. Any covered course uses the AP equivalent instead of the original grade.");
     } else {
       applyCredit(converted);
     }
@@ -287,6 +291,7 @@ export default function Calculator({
         value={combined ? "combined" : "separate"}
         onChange={e => {
           setCombined(e.target.value === "combined");
+          setProjected({ ...projected, "PY 205": false, "PY 206": false });
           setGrades({
             ...grades,
             "PY 205": "",
@@ -330,6 +335,7 @@ export default function Calculator({
 
               <td>
                 <select
+                  aria-label={course.name + " grade"}
                   value={grades[course.name] || ""}
                   onChange={e => setGrades({
                     ...grades,
@@ -342,6 +348,7 @@ export default function Calculator({
 
               <td>
                 <select
+                  aria-label={course.name + " retake grade"}
                   value={retakes[course.name] || ""}
                   onChange={e => setRetakes({
                     ...retakes,
@@ -355,6 +362,7 @@ export default function Calculator({
               <td>
                 <input
                   type="checkbox"
+                  aria-label={course.name + " projected"}
                   checked={!!projected[course.name]}
                   onChange={e => setProjected({
                     ...projected,
@@ -383,10 +391,10 @@ export default function Calculator({
 
       <p>
         {!passing
-          ? "At least one course is below a C."
+          ? "At least one course is below a C (including any projected grades)."
           : credits < 16
           ? "Some grades are missing."
-          : "Entered grades meet success course grade requirements."}
+          : "Entered grades meet the numerical success course requirements; projected or equivalent grades are not proof of completion."}
       </p>
 
       <button
@@ -402,7 +410,8 @@ export default function Calculator({
       <p>Mark future grades as projected in the table. Change those grades to explore scenarios without changing which courses count as completed. Grades are saved in this browser.</p>
       <label>Target CODA GPA: <input type="number" min="2" max="4.333" step="0.01" value={target} onChange={e => setTarget(e.target.value)} /></label>
       <p>Remaining or projected credits: {16 - fixedCredits}</p>
-      {target !== "" && Number(target) >= 2 && Number(target) <= 4.333 && <p>
+      {linkedFuture && <p>Enter a scenario grade for Calculus II to see the linked AP conversion. A fixed-grade target calculation is not reliable while that grade can change.</p>}
+      {!linkedFuture && target !== "" && Number(target) >= 2 && Number(target) <= 4.333 && <p>
         {needed === null ? (gpa >= Number(target) ? "Target reached with entered grades." : "No remaining courses to reach this target.") : needed > 4.333 ? "Target cannot be reached with the remaining credits alone." : "Required weighted average on remaining credits: " + Math.max(2, needed).toFixed(3)}
       </p>}
       <p>Assumes completed effective grades remain fixed, including estimated AP conversions. Each success course still needs at least a C. Changing linked AP grades may change the result.</p>
@@ -431,18 +440,23 @@ export default function Calculator({
       </p>
 
       <p>
-        This checklist does not establish official CODA eligibility.
+        This checklist is for Engineering First-Year students. Other students have different requirements. It does not establish official CODA eligibility.
         Biomedical Engineering also requires an essay.
       </p>
 
       <p>
-        Confirm AP and transfer credit conversions with an advisor.
+        The conversions follow the published credit charts linked below. The physics chart predates combined PY 205; confirm how your credit applies with an advisor.
         Only enter a second attempt for an applicable NC State retake.
       </p>
 
       <a href="https://engr.ncsu.edu/academics/undergraduate/coda/">
         Official CODA Requirements
       </a>
+      <p>
+        <a href="https://engr.ncsu.edu/wp-content/uploads/sites/412/2022/02/EngineeringNewStudentOrientation_Math_Spring2022.pdf">Math credit chart</a>{" | "}
+        <a href="https://engr.ncsu.edu/wp-content/uploads/sites/412/2022/02/EngineeringNewStudentOrientation_Physics_Spring2022.pdf">Physics credit chart</a>{" | "}
+        <a href="https://engr.ncsu.edu/wp-content/uploads/sites/412/2022/02/ChemistryChart_CH101.102_Spring2022.pdf">Chemistry credit chart</a>
+      </p>
     </section>
   );
 }

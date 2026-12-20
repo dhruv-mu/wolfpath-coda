@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import HistoryChart from "./charts";
+import { classify } from "./planning";
 import rates from "../data/first-choice-rates.json";
 import Calculator from "./calculator";
 import data from "../data/coda.json";
@@ -16,7 +17,7 @@ const firstChoice = rates as { major: string; cycle: string; rate: number; sourc
 
 function rateFor(major: string, cycle: string) {
   const row = firstChoice.find(r => r.major === major && r.cycle === cycle);
-  return row ? <a href={row.source}>{row.rate.toFixed(1)}%</a> : "Unavailable";
+  return row ? <a href={row.source}>{row.rate.toFixed(1)}%</a> : <a href={rateSources[cycle as keyof typeof rateSources]}>Unavailable — official report</a>;
 }
 
 function range(low: number | null, high: number | null) {
@@ -43,15 +44,7 @@ function compare(
     return "N/A";
   }
 
-  if (Number(value) < low) {
-    return "Below range";
-  }
-
-  if (Number(value) > high) {
-    return "Above range";
-  }
-
-  return "Within range";
+  return classify(Number(value), low, high);
 }
 
 export default function Home() {
@@ -204,7 +197,7 @@ export default function Home() {
     <main>
       <h1>WolfPath CODA</h1>
 
-      <p>Unofficial NC State Engineering CODA Predictor</p>
+      <p>Unofficial NC State Engineering CODA Planner</p>
 
       <nav>
         <a href="#calculator">GPA Calculator</a>
@@ -230,6 +223,7 @@ export default function Home() {
         <label>Select your major: </label>
 
         <select
+          aria-label="Major"
           value={major}
           onChange={e => {
             setMajor(e.target.value);
@@ -247,6 +241,7 @@ export default function Home() {
 
         <input
           type="number"
+          aria-label="CODA GPA"
           min="0"
           max="4.333"
           step="0.001"
@@ -260,6 +255,7 @@ export default function Home() {
 
         <input
           type="number"
+          aria-label="Cumulative GPA"
           min="0"
           max="4.333"
           step="0.001"
@@ -274,7 +270,7 @@ export default function Home() {
 
         <label>Historical cycle: </label>
 
-        <select value={cycle}
+        <select aria-label="Historical cycle" value={cycle}
           onChange={e => setCycle(e.target.value)}>
           <option>All years</option>
 
@@ -305,16 +301,14 @@ export default function Home() {
 
             {summary(history)}
 
-            <h3>Historical GPA Comparison</h3>
-
-            <HistoryChart rows={history} gpa={gpa} />
+                        <HistoryChart rows={history} gpa={gpa} />
             {historyTable(history, true)}
 
             <h3>Seasonal Statistics</h3>
 
             <label>Application period: </label>
 
-            <select value={term}
+            <select aria-label="Application period" value={term}
               onChange={e => setTerm(e.target.value)}>
               <option>Combined</option>
               <option>December</option>
@@ -344,7 +338,7 @@ export default function Home() {
               <section>
                 <h3>Compare Majors</h3>
 
-                <select value={other}
+                <select aria-label="Comparison major" value={other}
                   onChange={e => setOther(e.target.value)}>
                   {majors.map(name => (
                     <option key={name}>{name}</option>
@@ -402,7 +396,9 @@ export default function Home() {
 
       <section>
         <h2>Official First Choice Reports</h2>
-        <p>Rates are displayed only when imported and checked against these reports. Unavailable does not mean zero.</p>
+        <p>In the 2022–2023 cycle, NC State reported that 92.7% of EFY applications received a first or second choice overall (December 89.2%, May 95.5%, August 85.6%). The overall figure includes repeat applications. This is a college-wide measure, not a per-major first-choice rate.</p>
+        <p><a href={rateSources["2022-2023"]}>Source: 2022–2023 official EFY report</a></p>
+        <p>Rates are displayed only when imported and checked against these reports. Where a rate is not available here, follow the report link. Missing rates do not mean zero.</p>
 
         {Object.entries(rateSources).sort().map(([year, url]) => (
           <p key={year}>
@@ -442,13 +438,13 @@ export default function Home() {
         </p>
 
         <p>
-          Credit conversions are estimates and should be confirmed
+          Credit conversions follow the published charts, are estimates, and should be confirmed
           with an academic advisor.
         </p>
 
         <p>
-          WolfPath CODA is an independent student project
-          and is not affiliated with NC State University.
+          Grades and checklist entries are saved locally in your browser, not sent to a WolfPath account. Historical data is not live.
+          WolfPath CODA is an independent student project and is not affiliated with NC State University.
         </p>
 
         <a href="https://engr.ncsu.edu/academics/undergraduate/coda/facts-and-statistics/">

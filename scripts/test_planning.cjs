@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const ts = require('../website/node_modules/typescript');
+const ts = require(process.env.TYPESCRIPT_PATH || '../website/node_modules/typescript');
 for (const ext of ['.ts', '.tsx']) {
   require.extensions[ext] = (module, filename) => {
     const source = fs.readFileSync(filename, 'utf8');
@@ -19,4 +19,15 @@ assert.equal(higher('B', 'A'), 'A');
 assert.equal(points['A+'], 4.333);
 assert.deepEqual(convertAP('Calculus BC', 5, '', '', ''), {'MA 141': 'A', 'MA 241': 'A'});
 assert.deepEqual(convertTransfer('MAT 271', 'B'), {'MA 141': 'B'});
-console.log('10 planning and conversion checks passed');
+assert.deepEqual(convertAP('Calculus AB', 4, '', '', ''), {'MA 141': 'B'});
+assert.deepEqual(convertAP('Calculus BC', 3, 'A', '', ''), {'MA 141': 'A'});
+assert.deepEqual(convertAP('Calculus BC', 4, 'B', 'MA 241', ''), {'MA 141': 'A-'});
+assert.deepEqual(convertAP('Calculus BC', 4, '', 'MA 242', 'A'), {'MA 141': 'A-', 'MA 241': 'A'});
+assert.deepEqual(convertAP('Chemistry', 3, '', '', ''), {'CH 101': 'C+', 'CH 102': 'A'});
+assert.deepEqual(convertAP('Chemistry', 4, '', '', ''), {'CH 101': 'B', 'CH 102': 'A'});
+assert.deepEqual(convertAP('Physics C: Mechanics', 4, '', '', ''), {'PY 205': 'B', 'PY 206': 'A'});
+assert.deepEqual(convertTransfer('CHM 151', 'B'), {'CH 101': 'B', 'CH 102': 'A'});
+assert.deepEqual(convertTransfer('PHY 251', 'B'), {'PY 205': 'B', 'PY 206': 'B'});
+assert.deepEqual(convertTransfer('MAT 272', 'C'), {'MA 241': 'C'});
+assert.deepEqual(convertTransfer('MAT 272', 'D'), {});
+console.log('21 planning and conversion checks passed');
